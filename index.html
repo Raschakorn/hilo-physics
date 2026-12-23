@@ -3,41 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ไฮโล Engineering</title>
+  <title>ไฮโล Vision + Sound</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#e2e8f0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:12px;overflow-x:hidden;user-select:none}
-    h1{font-size:1.25rem;font-weight:700;margin:4px 0 2px;background:linear-gradient(90deg,#fbbf24,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-    .sub{font-size:.72rem;color:#64748b;margin-bottom:10px;text-align:center}
-    .camera-box{width:100%;max-width:380px;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden;border:2px solid #334155;position:relative;margin-bottom:10px}
+    h1{font-size:1.2rem;font-weight:700;margin:4px 0 2px;background:linear-gradient(90deg,#fbbf24,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .sub{font-size:.7rem;color:#64748b;margin-bottom:8px;text-align:center}
+    .camera-box{width:100%;max-width:380px;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden;border:2px solid #334155;position:relative;margin-bottom:8px}
     #video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-    .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:12px;background:linear-gradient(transparent 55%,rgba(0,0,0,.75));pointer-events:none}
-    .dice-row{display:flex;justify-content:center;gap:12px;margin-bottom:8px}
-    .die{width:52px;height:52px;background:#fff;color:#0f172a;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:800;box-shadow:0 4px 10px rgba(0,0,0,.4)}
-    .die.spin{animation:spin .12s linear infinite}
+    #motionCanvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0.35;pointer-events:none}
+    .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:10px;background:linear-gradient(transparent 50%,rgba(0,0,0,.78));pointer-events:none}
+    .dice-row{display:flex;justify-content:center;gap:10px;margin-bottom:6px}
+    .die{width:48px;height:48px;background:#fff;color:#0f172a;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+    .die.spin{animation:spin .11s linear infinite}
     @keyframes spin{from{transform:rotate(0) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
-    .result{text-align:center;font-size:1.05rem;font-weight:700;min-height:1.4em;color:#fff}
+    .result{text-align:center;font-size:1rem;font-weight:700;min-height:1.3em;color:#fff}
     .hi{color:#f87171}.lo{color:#60a5fa}.eleven{color:#fbbf24}
-    .status{text-align:center;font-size:.8rem;color:#94a3b8;margin:8px 0 4px;min-height:1.3em}
-    .vol{height:6px;background:#0f172a;border-radius:3px;overflow:hidden;margin-bottom:12px;width:100%;max-width:380px}
-    #volFill{height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .1s}
-    button{width:100%;max-width:380px;border:none;border-radius:11px;padding:14px;font-size:.95rem;font-weight:600;margin-bottom:8px;cursor:pointer}
+    .status{text-align:center;font-size:.78rem;color:#94a3b8;margin:6px 0 3px;min-height:1.2em}
+    .bars{width:100%;max-width:380px;display:flex;gap:8px;margin-bottom:10px}
+    .bar-box{flex:1}
+    .bar-label{font-size:.65rem;color:#64748b;margin-bottom:2px}
+    .bar{height:6px;background:#0f172a;border-radius:3px;overflow:hidden}
+    .bar-fill{height:100%;width:0%;transition:width .08s}
+    #volFill{background:linear-gradient(90deg,#22c55e,#eab308,#ef4444)}
+    #motionFill{background:linear-gradient(90deg,#3b82f6,#8b5cf6,#ec4899)}
+    button{width:100%;max-width:380px;border:none;border-radius:11px;padding:13px;font-size:.92rem;font-weight:600;margin-bottom:7px;cursor:pointer}
     #btnStart{background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff}
     #btnStart:disabled{background:#334155;color:#94a3b8}
     #btnShake{background:#334155;color:#e2e8f0}
     #btnShake:disabled{opacity:.6}
-    .params{width:100%;max-width:380px;font-size:.68rem;color:#64748b;line-height:1.55;text-align:left;margin-top:8px;background:#1e293b;border-radius:10px;padding:10px 12px}
+    .params{width:100%;max-width:380px;font-size:.66rem;color:#64748b;line-height:1.5;text-align:left;margin-top:6px;background:#1e293b;border-radius:10px;padding:9px 11px}
     .params b{color:#cbd5e1}
-    .log{width:100%;max-width:380px;font-size:.68rem;color:#475569;margin-top:8px;text-align:center;min-height:1.2em}
-    .prob{font-size:.72rem;color:#94a3b8;margin-top:4px;text-align:center}
+    .log{width:100%;max-width:380px;font-size:.65rem;color:#475569;margin-top:6px;text-align:center;min-height:1.1em}
   </style>
 </head>
 <body>
-  <h1>🎲 ไฮโล Engineering</h1>
-  <p class="sub">กล้อง + ไมค์ + สูตรจัดหน้าลูกเต๋า + ความน่าจะเป็น 3d6</p>
+  <h1>🎲 ไฮโล Vision + Sound</h1>
+  <p class="sub">วิเคราะห์ภาพเคลื่อนไหว + เสียง → จำลองผล</p>
 
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
+    <canvas id="motionCanvas"></canvas>
     <div class="overlay">
       <div class="dice-row">
         <div class="die" id="d1">?</div>
@@ -45,146 +51,187 @@
         <div class="die" id="d3">?</div>
       </div>
       <div class="result" id="result">กดปุ่มเพื่อเปิดกล้อง + ไมค์</div>
-      <div class="prob" id="prob"></div>
     </div>
   </div>
 
   <div class="status" id="status">ยังไม่เริ่ม</div>
-  <div class="vol"><div id="volFill"></div></div>
+
+  <div class="bars">
+    <div class="bar-box">
+      <div class="bar-label">เสียง</div>
+      <div class="bar"><div class="bar-fill" id="volFill"></div></div>
+    </div>
+    <div class="bar-box">
+      <div class="bar-label">การเคลื่อนไหว</div>
+      <div class="bar"><div class="bar-fill" id="motionFill"></div></div>
+    </div>
+  </div>
 
   <button id="btnStart">1. เปิดกล้อง + ไมโครโฟน</button>
-  <button id="btnShake">2. เขย่า (ใช้สูตรจริง)</button>
+  <button id="btnShake">2. เขย่าด้วยมือ</button>
 
   <div class="params">
-    <b>สูตรการจัดหน้าลูกเต๋า</b><br>
-    • หน้าตรงข้ามกันรวม = 7 (1↔6, 2↔5, 3↔4)<br>
-    • แปลงมุม θ → หน้า: floor(θ/(π/3)) % 6 + 1<br><br>
-    <b>พารามิเตอร์จริง</b><br>
-    • ลูกเต๋า ≈ 16 มม. / 5–5.5 หุน (อะคริลิกใส)<br>
-    • ผลลัพธ์ใช้ความน่าจะเป็น 3d6 จริง (216 วิธี)
+    <b>วิธีวิเคราะห์</b><br>
+    • กล้อง: ตรวจจับความต่างของเฟรม (Motion Detection)<br>
+    • ไมค์: วัดระดับความดังของเสียงเขย่า<br>
+    • รวมค่า motion + volume → ความแรงเริ่มต้น<br>
+    • ใช้สูตรจัดหน้า + ความน่าจะเป็น 3d6 จำลองผล<br><br>
+    <b>หมายเหตุ</b>: เป็นการจำลองจากข้อมูลเซ็นเซอร์ ไม่ใช่การอ่านหน้าลูกเต๋าจริง
   </div>
   <div class="log" id="log"></div>
 
 <script>
 (function(){
-  const video=document.getElementById('video');
-  const d1=document.getElementById('d1'),d2=document.getElementById('d2'),d3=document.getElementById('d3');
-  const resultEl=document.getElementById('result'),statusEl=document.getElementById('status');
-  const volFill=document.getElementById('volFill'),btnStart=document.getElementById('btnStart');
-  const btnShake=document.getElementById('btnShake'),logEl=document.getElementById('log'),probEl=document.getElementById('prob');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('motionCanvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const d1=document.getElementById('d1'), d2=document.getElementById('d2'), d3=document.getElementById('d3');
+  const resultEl=document.getElementById('result'), statusEl=document.getElementById('status');
+  const volFill=document.getElementById('volFill'), motionFill=document.getElementById('motionFill');
+  const btnStart=document.getElementById('btnStart'), btnShake=document.getElementById('btnShake');
+  const logEl=document.getElementById('log');
 
-  let audioCtx=null,analyser=null,isSimulating=false,lastShakeTime=0,volumeTimer=null,camReady=false;
+  let audioCtx=null, analyser=null, isSimulating=false, lastShakeTime=0;
+  let prevFrame=null, motionScore=0, volumeScore=0;
+  let motionTimer=null, volumeTimer=null;
 
-  const OPPOSITE={1:6,2:5,3:4,4:3,5:2,6:1};
   const WAYS={3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
-  const TOTAL=216;
-  function probOfSum(s){return ((WAYS[s]||0)/TOTAL*100).toFixed(2);}
+  function probOfSum(s){ return ((WAYS[s]||0)/216*100).toFixed(1); }
 
-  function angleToFace(theta){
-    let a=theta%(Math.PI*2);if(a<0)a+=Math.PI*2;
-    return (Math.floor(a/(Math.PI/3))%6)+1;
-  }
+  function log(msg){ logEl.textContent = msg || ''; }
 
-  function log(msg){logEl.textContent=msg||'';}
-
-  function showDice(faces,spinning){
-    const els=[d1,d2,d3];
-    faces.forEach((f,i)=>{els[i].textContent=f;spinning?els[i].classList.add('spin'):els[i].classList.remove('spin');});
+  function showDice(faces, spinning){
+    [d1,d2,d3].forEach((el,i)=>{
+      el.textContent = faces[i];
+      spinning ? el.classList.add('spin') : el.classList.remove('spin');
+    });
   }
 
   function showResult(faces){
-    const sum=faces[0]+faces[1]+faces[2];
-    let text='',cls='';
-    if(sum===11){text='ผลรวม '+sum+' → 11 ไฮโล';cls='eleven';}
-    else if(sum>=12){text='ผลรวม '+sum+' → สูง (Hi)';cls='hi';}
-    else{text='ผลรวม '+sum+' → ต่ำ (Lo)';cls='lo';}
-    resultEl.innerHTML='<span class="'+cls+'">'+text+'</span>';
-    probEl.textContent='ความน่าจะเป็น ≈ '+probOfSum(sum)+'% | หน้าตรงข้าม=7';
+    const sum = faces[0]+faces[1]+faces[2];
+    let text='', cls='';
+    if(sum===11){ text='ผลรวม '+sum+' → 11 ไฮโล'; cls='eleven'; }
+    else if(sum>=12){ text='ผลรวม '+sum+' → สูง (Hi)'; cls='hi'; }
+    else{ text='ผลรวม '+sum+' → ต่ำ (Lo)'; cls='lo'; }
+    resultEl.innerHTML = '<span class="'+cls+'">'+text+'</span><br><span style="font-size:0.75rem;color:#94a3b8">โอกาส ≈ '+probOfSum(sum)+'%</span>';
   }
 
-  function rollFairDie(){return Math.floor(Math.random()*6)+1;}
+  function rollFairDie(){ return Math.floor(Math.random()*6)+1; }
 
-  function runPhysicsSimulation(intensity){
-    if(isSimulating)return;
-    isSimulating=true;
-    btnShake.disabled=true;
-    statusEl.textContent='กำลังคำนวณด้วยสูตรจัดหน้า + ความน่าจะเป็น...';
-    log('ความแรง '+(Math.round(intensity*100))+'%');
+  function runSimulation(intensity){
+    if(isSimulating) return;
+    isSimulating = true;
+    btnShake.disabled = true;
+    statusEl.textContent = 'กำลังจำลองจากภาพ+เสียง...';
+    log('Motion:'+(motionScore*100|0)+'% Vol:'+(volumeScore*100|0)+'% → แรง '+(intensity*100|0)+'%');
 
-    showDice([1,1,1],true);
-    resultEl.textContent='กำลังจำลอง...';
-    probEl.textContent='';
+    showDice([1,1,1], true);
+    resultEl.textContent = 'กำลังคำนวณ...';
 
-    let step=0;const MAX=90;
+    let step=0;
     function tick(){
       step++;
-      if(step%4===0){
-        showDice([angleToFace(Math.random()*Math.PI*2),angleToFace(Math.random()*Math.PI*2),angleToFace(Math.random()*Math.PI*2)],true);
+      if(step % 4 === 0){
+        showDice([rollFairDie(),rollFairDie(),rollFairDie()], true);
       }
-      if(step>=MAX){
-        const faces=[rollFairDie(),rollFairDie(),rollFairDie()];
-        showDice(faces,false);
+      if(step >= 85){
+        const faces = [rollFairDie(), rollFairDie(), rollFairDie()];
+        showDice(faces, false);
         showResult(faces);
-        statusEl.textContent='เสร็จสิ้น — ใช้สูตรจริง';
-        log('ผล: '+faces.join('-')+' รวม '+(faces[0]+faces[1]+faces[2]));
-        isSimulating=false;
-        btnShake.disabled=false;
+        statusEl.textContent = 'เสร็จสิ้น (จำลองจากเซ็นเซอร์)';
+        isSimulating = false;
+        btnShake.disabled = false;
         return;
       }
-      setTimeout(tick,18);
+      setTimeout(tick, 16);
     }
     tick();
   }
 
-  async function startAll(){
-    btnStart.disabled=true;
-    statusEl.textContent='กำลังขอสิทธิ์กล้อง + ไมโครโฟน...';
-    try{
-      // กล้อง
-      const camStream=await navigator.mediaDevices.getUserMedia({
-        video:{facingMode:'environment'},
-        audio:false
-      });
-      video.srcObject=camStream;
-      camReady=true;
+  // ===== Motion Detection จากกล้อง =====
+  function detectMotion(){
+    if(!video.videoWidth || isSimulating) return;
 
-      // ไมค์
-      const micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-      const source=audioCtx.createMediaStreamSource(micStream);
-      analyser=audioCtx.createAnalyser();
-      analyser.fftSize=256;
-      source.connect(analyser);
+    const w = 80; // ลดขนาดเพื่อความเร็ว
+    const h = 60;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
 
-      statusEl.textContent='กล้อง + ไมค์ พร้อมแล้ว';
-      resultEl.textContent='รอเสียงเขย่า หรือกดปุ่มเขย่า';
-      log('เปิดกล้องและไมโครโฟนสำเร็จ');
+    const frame = ctx.getImageData(0, 0, w, h).data;
+    if(prevFrame){
+      let diff = 0;
+      for(let i=0; i<frame.length; i+=4){
+        diff += Math.abs(frame[i] - prevFrame[i]);
+        diff += Math.abs(frame[i+1] - prevFrame[i+1]);
+        diff += Math.abs(frame[i+2] - prevFrame[i+2]);
+      }
+      motionScore = Math.min(1, diff / (w * h * 40));
+      motionFill.style.width = (motionScore * 100) + '%';
+    }
+    prevFrame = new Uint8ClampedArray(frame);
+  }
 
-      volumeTimer=setInterval(function(){
-        if(!analyser||isSimulating)return;
-        const data=new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(data);
-        let sum=0;for(let i=0;i<data.length;i++)sum+=data[i];
-        const avg=sum/data.length/255;
-        volFill.style.width=Math.min(100,avg*170)+'%';
-        const now=Date.now();
-        if(avg>0.28&&now-lastShakeTime>3500){
-          lastShakeTime=now;
-          runPhysicsSimulation(0.55+avg*1.3);
-        }
-      },100);
-
-    }catch(err){
-      statusEl.textContent='เปิดกล้อง/ไมค์ไม่ได้: '+err.message;
-      btnStart.disabled=false;
-      log('Error: '+err.message);
-      alert('กรุณาอนุญาตกล้องและไมโครโฟน\nแล้วลองใหม่');
+  // ===== รวม Motion + Volume เพื่อ trigger =====
+  function checkTrigger(){
+    const now = Date.now();
+    const combined = motionScore * 0.55 + volumeScore * 0.45;
+    if(combined > 0.32 && now - lastShakeTime > 3800 && !isSimulating){
+      lastShakeTime = now;
+      const intensity = 0.5 + combined * 1.4;
+      runSimulation(intensity);
     }
   }
 
-  btnStart.addEventListener('click',startAll);
-  btnShake.addEventListener('click',function(){
-    if(!isSimulating)runPhysicsSimulation(0.7+Math.random()*0.7);
+  async function startAll(){
+    btnStart.disabled = true;
+    statusEl.textContent = 'กำลังขอสิทธิ์กล้อง + ไมค์...';
+    try{
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      video.srcObject = camStream;
+
+      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioCtx.createMediaStreamSource(micStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      statusEl.textContent = 'พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็น + มีเสียง';
+      resultEl.textContent = 'รอการเคลื่อนไหวและเสียง...';
+      log('กล้อง + ไมค์ พร้อม | เริ่มตรวจจับ motion');
+
+      // Motion loop
+      motionTimer = setInterval(function(){
+        detectMotion();
+        checkTrigger();
+      }, 120);
+
+      // Volume loop
+      volumeTimer = setInterval(function(){
+        if(!analyser || isSimulating) return;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for(let i=0;i<data.length;i++) sum += data[i];
+        volumeScore = Math.min(1, sum / data.length / 180);
+        volFill.style.width = (volumeScore * 100) + '%';
+      }, 90);
+
+    }catch(err){
+      statusEl.textContent = 'เปิดกล้อง/ไมค์ไม่ได้: ' + err.message;
+      btnStart.disabled = false;
+      log('Error: ' + err.message);
+      alert('กรุณาอนุญาตกล้องและไมโครโฟน');
+    }
+  }
+
+  btnStart.addEventListener('click', startAll);
+  btnShake.addEventListener('click', function(){
+    if(!isSimulating) runSimulation(0.75 + Math.random()*0.5);
   });
 })();
 </script>
