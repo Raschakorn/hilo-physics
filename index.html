@@ -11,10 +11,10 @@
     .sub{font-size:.68rem;color:#64748b;margin-bottom:6px;text-align:center}
     .camera-box{width:100%;max-width:380px;aspect-ratio:3/4;background:#000;border-radius:12px;overflow:hidden;border:2px solid #334155;position:relative;margin-bottom:6px}
     #video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-    #motionCanvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0.3;pointer-events:none}
+    #motionCanvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0.25;pointer-events:none}
     .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:8px;background:linear-gradient(transparent 50%,rgba(0,0,0,.8));pointer-events:none}
     .dice-row{display:flex;justify-content:center;gap:8px;margin-bottom:4px}
-    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800;transition:transform 0.15s}
+    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800;transition:transform .15s}
     .die.spin{animation:spin .12s linear infinite}
     @keyframes spin{from{transform:rotate(0deg) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
     .result{text-align:center;font-size:.95rem;font-weight:700;min-height:1.2em;color:#fff}
@@ -24,7 +24,7 @@
     .bar-box{flex:1}
     .bar-label{font-size:.62rem;color:#64748b;margin-bottom:1px}
     .bar{height:5px;background:#0f172a;border-radius:3px;overflow:hidden}
-    .bar-fill{height:100%;width:0%;transition:width .08s}
+    .bar-fill{height:100%;width:0%;transition:width .1s}
     #volFill{background:linear-gradient(90deg,#22c55e,#eab308,#ef4444)}
     #motionFill{background:linear-gradient(90deg,#3b82f6,#8b5cf6,#ec4899)}
     button{width:100%;max-width:380px;border:none;border-radius:10px;padding:11px;font-size:.88rem;font-weight:600;margin-bottom:5px;cursor:pointer}
@@ -43,7 +43,7 @@
 </head>
 <body>
   <h1>🎲 ไฮโล Vision + Sound</h1>
-  <p class="sub">วิเคราะห์ภาพ + เสียง + ตารางความน่าจะเป็น</p>
+  <p class="sub">เซ็นเซอร์สมจริง · วิเคราะห์ภาพ + เสียง</p>
 
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
@@ -62,7 +62,7 @@
 
   <div class="bars">
     <div class="bar-box">
-      <div class="bar-label">เสียง</div>
+      <div class="bar-label">เสียงเขย่า</div>
       <div class="bar"><div class="bar-fill" id="volFill"></div></div>
     </div>
     <div class="bar-box">
@@ -72,7 +72,7 @@
   </div>
 
   <button id="btnStart">1. เปิดกล้อง + ไมโครโฟน</button>
-  <button id="btnShake">2. เขย่าด้วยมือ</button>
+  <button id="btnShake">2. เขย่าด้วยมือ (ทดสอบ)</button>
 
   <div class="table-box">
     <b>ตารางความน่าจะเป็น 3 ลูกเต๋า (216 วิธี)</b>
@@ -96,7 +96,7 @@
       <tr class="hi-row"><td>18</td><td>1</td><td>0.46%</td><td>สูง</td></tr>
     </table>
     <div style="margin-top:6px;font-size:.62rem;color:#94a3b8;text-align:center">
-      ต่ำ (3-10) ≈ 50.00% &nbsp;|&nbsp; 11 ≈ 12.50% &nbsp;|&nbsp; สูง (12-18) ≈ 37.50%
+      ต่ำ (3-10) ≈ 50% &nbsp;|&nbsp; 11 ≈ 12.5% &nbsp;|&nbsp; สูง (12-18) ≈ 37.5%
     </div>
   </div>
 
@@ -107,11 +107,7 @@
   const video = document.getElementById('video');
   const canvas = document.getElementById('motionCanvas');
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
-  const diceEls = [
-    document.getElementById('d1'),
-    document.getElementById('d2'),
-    document.getElementById('d3')
-  ];
+  const diceEls = [document.getElementById('d1'), document.getElementById('d2'), document.getElementById('d3')];
   const resultEl = document.getElementById('result');
   const statusEl = document.getElementById('status');
   const volFill = document.getElementById('volFill');
@@ -125,6 +121,8 @@
   let lastShakeTime = 0;
   let prevFrame = null;
   let motionScore = 0, volumeScore = 0;
+  let motionHistory = [];
+  let volumeHistory = [];
   let simTimer = null;
 
   const WAYS = {3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
@@ -136,7 +134,6 @@
     diceEls.forEach(el => {
       el.classList.remove('spin');
       el.style.animation = 'none';
-      // force reflow
       void el.offsetWidth;
       el.style.animation = '';
     });
@@ -171,8 +168,8 @@
     if (isSimulating) return;
     isSimulating = true;
     btnShake.disabled = true;
-    statusEl.textContent = 'กำลังจำลองจากภาพ+เสียง...';
-    log('Motion:' + (motionScore*100|0) + '% Vol:' + (volumeScore*100|0) + '% → แรง ' + (intensity*100|0) + '%');
+    statusEl.textContent = 'กำลังจำลองจากเซ็นเซอร์...';
+    log('แรงรวม ' + (intensity*100|0) + '% (Motion ' + (motionScore*100|0) + '% + Sound ' + (volumeScore*100|0) + '%)');
 
     showDice([1,1,1], true);
     resultEl.textContent = 'กำลังคำนวณ...';
@@ -185,12 +182,12 @@
       if (step % 4 === 0) {
         showDice([rollFairDie(), rollFairDie(), rollFairDie()], true);
       }
-      if (step >= 85) {
+      if (step >= 90) {
         const faces = [rollFairDie(), rollFairDie(), rollFairDie()];
-        stopSpin();                 // บังคับหยุดหมุน
+        stopSpin();
         showDice(faces, false);
         showResult(faces);
-        statusEl.textContent = 'เสร็จสิ้น (จำลองจากเซ็นเซอร์)';
+        statusEl.textContent = 'เสร็จสิ้น';
         isSimulating = false;
         btnShake.disabled = false;
         return;
@@ -200,29 +197,67 @@
     tick();
   }
 
+  // ===== Motion Detection ที่สมจริงขึ้น =====
   function detectMotion(){
     if (!video.videoWidth || isSimulating) return;
-    const w = 80, h = 60;
-    canvas.width = w; canvas.height = h;
+
+    const w = 96, h = 72;
+    canvas.width = w;
+    canvas.height = h;
     ctx.drawImage(video, 0, 0, w, h);
     const frame = ctx.getImageData(0, 0, w, h).data;
+
     if (prevFrame) {
       let diff = 0;
-      for (let i = 0; i < frame.length; i += 4) {
-        diff += Math.abs(frame[i] - prevFrame[i]) + Math.abs(frame[i+1] - prevFrame[i+1]) + Math.abs(frame[i+2] - prevFrame[i+2]);
+      const len = frame.length;
+      for (let i = 0; i < len; i += 4) {
+        const d = Math.abs(frame[i] - prevFrame[i]) + Math.abs(frame[i+1] - prevFrame[i+1]) + Math.abs(frame[i+2] - prevFrame[i+2]);
+        if (d > 25) diff += d; // ตัด noise เล็กน้อย
       }
-      motionScore = Math.min(1, diff / (w * h * 40));
+      const raw = Math.min(1, diff / (w * h * 55));
+
+      // ใช้ค่าเฉลี่ยย้อนหลัง 5 เฟรม เพื่อให้เสถียร
+      motionHistory.push(raw);
+      if (motionHistory.length > 5) motionHistory.shift();
+      motionScore = motionHistory.reduce((a,b) => a+b, 0) / motionHistory.length;
+
       motionFill.style.width = (motionScore * 100) + '%';
     }
     prevFrame = new Uint8ClampedArray(frame);
   }
 
+  // ===== Volume ที่สมจริงขึ้น =====
+  function updateVolume(){
+    if (!analyser || isSimulating) return;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+
+    // เน้นย่านความถี่กลาง-สูง ที่มักเกิดตอนเขย่าถ้วย
+    let sum = 0;
+    const start = Math.floor(data.length * 0.15);
+    const end = Math.floor(data.length * 0.7);
+    for (let i = start; i < end; i++) sum += data[i];
+    const raw = Math.min(1, sum / ((end - start) * 140));
+
+    volumeHistory.push(raw);
+    if (volumeHistory.length > 6) volumeHistory.shift();
+    volumeScore = volumeHistory.reduce((a,b) => a+b, 0) / volumeHistory.length;
+
+    volFill.style.width = (volumeScore * 100) + '%';
+  }
+
+  // ===== Trigger ที่ต้องมีทั้ง motion และเสียงพอสมควร =====
   function checkTrigger(){
     const now = Date.now();
-    const combined = motionScore * 0.55 + volumeScore * 0.45;
-    if (combined > 0.32 && now - lastShakeTime > 3800 && !isSimulating) {
+    // ต้องมีทั้งการเคลื่อนไหวและเสียงถึงระดับหนึ่ง
+    const motionOk = motionScore > 0.22;
+    const soundOk = volumeScore > 0.18;
+    const combined = motionScore * 0.6 + volumeScore * 0.4;
+
+    if (motionOk && soundOk && combined > 0.28 && now - lastShakeTime > 4200 && !isSimulating) {
       lastShakeTime = now;
-      runSimulation(0.5 + combined * 1.4);
+      const intensity = 0.55 + combined * 1.35;
+      runSimulation(intensity);
     }
   }
 
@@ -231,7 +266,7 @@
     statusEl.textContent = 'กำลังขอสิทธิ์กล้อง + ไมค์...';
     try {
       const camStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: {ideal:640}, height: {ideal:480} },
+        video: { facingMode: 'environment', width: {ideal: 640}, height: {ideal: 480} },
         audio: false
       });
       video.srcObject = camStream;
@@ -240,23 +275,19 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const source = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.6;
       source.connect(analyser);
 
-      statusEl.textContent = 'พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็น + มีเสียง';
-      resultEl.textContent = 'รอการเคลื่อนไหวและเสียง...';
-      log('กล้อง + ไมค์ พร้อม');
+      statusEl.textContent = 'พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็นและมีเสียงชัด';
+      resultEl.textContent = 'รอการเขย่าจริง...';
+      log('เซ็นเซอร์พร้อม | ต้องมีทั้งภาพเคลื่อนไหว + เสียง');
 
-      setInterval(function(){ detectMotion(); checkTrigger(); }, 120);
       setInterval(function(){
-        if (!analyser || isSimulating) return;
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) sum += data[i];
-        volumeScore = Math.min(1, sum / data.length / 180);
-        volFill.style.width = (volumeScore * 100) + '%';
-      }, 90);
+        detectMotion();
+        updateVolume();
+        checkTrigger();
+      }, 100);
 
     } catch (err) {
       statusEl.textContent = 'เปิดกล้อง/ไมค์ไม่ได้: ' + err.message;
@@ -268,7 +299,7 @@
 
   btnStart.addEventListener('click', startAll);
   btnShake.addEventListener('click', function(){
-    if (!isSimulating) runSimulation(0.75 + Math.random() * 0.5);
+    if (!isSimulating) runSimulation(0.8 + Math.random() * 0.4);
   });
 })();
 </script>
