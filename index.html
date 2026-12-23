@@ -43,7 +43,7 @@
 </head>
 <body>
   <h1>🎲 ไฮโล Vision + Sound</h1>
-  <p class="sub">เซ็นเซอร์สมจริง · วิเคราะห์ภาพ + เสียง</p>
+  <p class="sub">เซ็นเซอร์เข้มงวด · ต้องเขย่าแรงจริง</p>
 
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
@@ -124,6 +124,8 @@
   let motionHistory = [];
   let volumeHistory = [];
   let simTimer = null;
+  let highMotionCount = 0;
+  let highSoundCount = 0;
 
   const WAYS = {3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
   function probOfSum(s){ return ((WAYS[s]||0)/216*100).toFixed(1); }
@@ -142,9 +144,8 @@
   function showDice(faces, spinning){
     diceEls.forEach((el, i) => {
       el.textContent = faces[i];
-      if (spinning) {
-        el.classList.add('spin');
-      } else {
+      if (spinning) el.classList.add('spin');
+      else {
         el.classList.remove('spin');
         el.style.animation = 'none';
         void el.offsetWidth;
@@ -169,7 +170,7 @@
     isSimulating = true;
     btnShake.disabled = true;
     statusEl.textContent = 'กำลังจำลองจากเซ็นเซอร์...';
-    log('แรงรวม ' + (intensity*100|0) + '% (Motion ' + (motionScore*100|0) + '% + Sound ' + (volumeScore*100|0) + '%)');
+    log('แรงรวม ' + (intensity*100|0) + '%');
 
     showDice([1,1,1], true);
     resultEl.textContent = 'กำลังคำนวณ...';
@@ -179,9 +180,7 @@
 
     function tick(){
       step++;
-      if (step % 4 === 0) {
-        showDice([rollFairDie(), rollFairDie(), rollFairDie()], true);
-      }
+      if (step % 4 === 0) showDice([rollFairDie(), rollFairDie(), rollFairDie()], true);
       if (step >= 90) {
         const faces = [rollFairDie(), rollFairDie(), rollFairDie()];
         stopSpin();
@@ -190,6 +189,8 @@
         statusEl.textContent = 'เสร็จสิ้น';
         isSimulating = false;
         btnShake.disabled = false;
+        highMotionCount = 0;
+        highSoundCount = 0;
         return;
       }
       simTimer = setTimeout(tick, 16);
@@ -197,66 +198,68 @@
     tick();
   }
 
-  // ===== Motion Detection ที่สมจริงขึ้น =====
   function detectMotion(){
     if (!video.videoWidth || isSimulating) return;
-
     const w = 96, h = 72;
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = w; canvas.height = h;
     ctx.drawImage(video, 0, 0, w, h);
     const frame = ctx.getImageData(0, 0, w, h).data;
 
     if (prevFrame) {
       let diff = 0;
-      const len = frame.length;
-      for (let i = 0; i < len; i += 4) {
+      for (let i = 0; i < frame.length; i += 4) {
         const d = Math.abs(frame[i] - prevFrame[i]) + Math.abs(frame[i+1] - prevFrame[i+1]) + Math.abs(frame[i+2] - prevFrame[i+2]);
-        if (d > 25) diff += d; // ตัด noise เล็กน้อย
+        if (d > 30) diff += d;
       }
-      const raw = Math.min(1, diff / (w * h * 55));
+      const raw = Math.min(1, diff / (w * h * 70));
 
-      // ใช้ค่าเฉลี่ยย้อนหลัง 5 เฟรม เพื่อให้เสถียร
       motionHistory.push(raw);
-      if (motionHistory.length > 5) motionHistory.shift();
+      if (motionHistory.length > 6) motionHistory.shift();
       motionScore = motionHistory.reduce((a,b) => a+b, 0) / motionHistory.length;
-
       motionFill.style.width = (motionScore * 100) + '%';
+
+      // นับเฟรมที่มี motion สูงติดต่อกัน
+      if (motionScore > 0.35) highMotionCount++;
+      else highMotionCount = Math.max(0, highMotionCount - 1);
     }
     prevFrame = new Uint8ClampedArray(frame);
   }
 
-  // ===== Volume ที่สมจริงขึ้น =====
   function updateVolume(){
     if (!analyser || isSimulating) return;
     const data = new Uint8Array(analyser.frequencyBinCount);
     analyser.getByteFrequencyData(data);
 
-    // เน้นย่านความถี่กลาง-สูง ที่มักเกิดตอนเขย่าถ้วย
     let sum = 0;
-    const start = Math.floor(data.length * 0.15);
-    const end = Math.floor(data.length * 0.7);
+    const start = Math.floor(data.length * 0.2);
+    const end = Math.floor(data.length * 0.75);
     for (let i = start; i < end; i++) sum += data[i];
-    const raw = Math.min(1, sum / ((end - start) * 140));
+    const raw = Math.min(1, sum / ((end - start) * 160));
 
     volumeHistory.push(raw);
-    if (volumeHistory.length > 6) volumeHistory.shift();
+    if (volumeHistory.length > 7) volumeHistory.shift();
     volumeScore = volumeHistory.reduce((a,b) => a+b, 0) / volumeHistory.length;
-
     volFill.style.width = (volumeScore * 100) + '%';
+
+    if (volumeScore > 0.30) highSoundCount++;
+    else highSoundCount = Math.max(0, highSoundCount - 1);
   }
 
-  // ===== Trigger ที่ต้องมีทั้ง motion และเสียงพอสมควร =====
   function checkTrigger(){
     const now = Date.now();
-    // ต้องมีทั้งการเคลื่อนไหวและเสียงถึงระดับหนึ่ง
-    const motionOk = motionScore > 0.22;
-    const soundOk = volumeScore > 0.18;
-    const combined = motionScore * 0.6 + volumeScore * 0.4;
 
-    if (motionOk && soundOk && combined > 0.28 && now - lastShakeTime > 4200 && !isSimulating) {
+    // เงื่อนไขเข้มงวด:
+    // 1. ต้องมี motion สูงติดต่อกันอย่างน้อย 4 เฟรม
+    // 2. ต้องมีเสียงดังติดต่อกันอย่างน้อย 3 เฟรม
+    // 3. ค่ารวมต้องสูง
+    // 4. เว้นระยะ 5 วินาที
+    const motionOk = highMotionCount >= 4 && motionScore > 0.32;
+    const soundOk = highSoundCount >= 3 && volumeScore > 0.28;
+    const combined = motionScore * 0.55 + volumeScore * 0.45;
+
+    if (motionOk && soundOk && combined > 0.38 && now - lastShakeTime > 5000 && !isSimulating) {
       lastShakeTime = now;
-      const intensity = 0.55 + combined * 1.35;
+      const intensity = 0.6 + combined * 1.2;
       runSimulation(intensity);
     }
   }
@@ -276,18 +279,18 @@
       const source = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.6;
+      analyser.smoothingTimeConstant = 0.55;
       source.connect(analyser);
 
-      statusEl.textContent = 'พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็นและมีเสียงชัด';
-      resultEl.textContent = 'รอการเขย่าจริง...';
-      log('เซ็นเซอร์พร้อม | ต้องมีทั้งภาพเคลื่อนไหว + เสียง');
+      statusEl.textContent = 'พร้อมแล้ว — ต้องเขย่าแรงและมีเสียงชัด';
+      resultEl.textContent = 'รอการเขย่าแรง ๆ...';
+      log('เซ็นเซอร์เข้มงวด | ต้องเขย่าต่อเนื่อง + เสียงดัง');
 
       setInterval(function(){
         detectMotion();
         updateVolume();
         checkTrigger();
-      }, 100);
+      }, 90);
 
     } catch (err) {
       statusEl.textContent = 'เปิดกล้อง/ไมค์ไม่ได้: ' + err.message;
@@ -299,7 +302,7 @@
 
   btnStart.addEventListener('click', startAll);
   btnShake.addEventListener('click', function(){
-    if (!isSimulating) runSimulation(0.8 + Math.random() * 0.4);
+    if (!isSimulating) runSimulation(0.85 + Math.random() * 0.35);
   });
 })();
 </script>
