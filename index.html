@@ -14,9 +14,9 @@
     #motionCanvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0.3;pointer-events:none}
     .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:8px;background:linear-gradient(transparent 50%,rgba(0,0,0,.8));pointer-events:none}
     .dice-row{display:flex;justify-content:center;gap:8px;margin-bottom:4px}
-    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
-    .die.spin{animation:spin .11s linear infinite}
-    @keyframes spin{from{transform:rotate(0) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
+    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800;transition:transform 0.15s}
+    .die.spin{animation:spin .12s linear infinite}
+    @keyframes spin{from{transform:rotate(0deg) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
     .result{text-align:center;font-size:.95rem;font-weight:700;min-height:1.2em;color:#fff}
     .hi{color:#f87171}.lo{color:#60a5fa}.eleven{color:#fbbf24}
     .status{text-align:center;font-size:.72rem;color:#94a3b8;margin:4px 0 2px;min-height:1.1em}
@@ -104,111 +104,172 @@
 
 <script>
 (function(){
-  const video=document.getElementById('video');
-  const canvas=document.getElementById('motionCanvas');
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  const d1=document.getElementById('d1'),d2=document.getElementById('d2'),d3=document.getElementById('d3');
-  const resultEl=document.getElementById('result'),statusEl=document.getElementById('status');
-  const volFill=document.getElementById('volFill'),motionFill=document.getElementById('motionFill');
-  const btnStart=document.getElementById('btnStart'),btnShake=document.getElementById('btnShake');
-  const logEl=document.getElementById('log');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('motionCanvas');
+  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  const diceEls = [
+    document.getElementById('d1'),
+    document.getElementById('d2'),
+    document.getElementById('d3')
+  ];
+  const resultEl = document.getElementById('result');
+  const statusEl = document.getElementById('status');
+  const volFill = document.getElementById('volFill');
+  const motionFill = document.getElementById('motionFill');
+  const btnStart = document.getElementById('btnStart');
+  const btnShake = document.getElementById('btnShake');
+  const logEl = document.getElementById('log');
 
-  let audioCtx=null,analyser=null,isSimulating=false,lastShakeTime=0;
-  let prevFrame=null,motionScore=0,volumeScore=0;
+  let audioCtx = null, analyser = null;
+  let isSimulating = false;
+  let lastShakeTime = 0;
+  let prevFrame = null;
+  let motionScore = 0, volumeScore = 0;
+  let simTimer = null;
 
-  const WAYS={3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
-  function probOfSum(s){return ((WAYS[s]||0)/216*100).toFixed(1);}
+  const WAYS = {3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
+  function probOfSum(s){ return ((WAYS[s]||0)/216*100).toFixed(1); }
 
-  function log(msg){logEl.textContent=msg||'';}
-  function showDice(faces,spinning){
-    [d1,d2,d3].forEach((el,i)=>{el.textContent=faces[i];spinning?el.classList.add('spin'):el.classList.remove('spin');});
+  function log(msg){ logEl.textContent = msg || ''; }
+
+  function stopSpin(){
+    diceEls.forEach(el => {
+      el.classList.remove('spin');
+      el.style.animation = 'none';
+      // force reflow
+      void el.offsetWidth;
+      el.style.animation = '';
+    });
   }
+
+  function showDice(faces, spinning){
+    diceEls.forEach((el, i) => {
+      el.textContent = faces[i];
+      if (spinning) {
+        el.classList.add('spin');
+      } else {
+        el.classList.remove('spin');
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        el.style.animation = '';
+      }
+    });
+  }
+
   function showResult(faces){
-    const sum=faces[0]+faces[1]+faces[2];
-    let text='',cls='';
-    if(sum===11){text='ผลรวม '+sum+' → 11 ไฮโล';cls='eleven';}
-    else if(sum>=12){text='ผลรวม '+sum+' → สูง (Hi)';cls='hi';}
-    else{text='ผลรวม '+sum+' → ต่ำ (Lo)';cls='lo';}
-    resultEl.innerHTML='<span class="'+cls+'">'+text+'</span><br><span style="font-size:0.72rem;color:#94a3b8">โอกาส ≈ '+probOfSum(sum)+'%</span>';
+    const sum = faces[0] + faces[1] + faces[2];
+    let text = '', cls = '';
+    if (sum === 11) { text = 'ผลรวม ' + sum + ' → 11 ไฮโล'; cls = 'eleven'; }
+    else if (sum >= 12) { text = 'ผลรวม ' + sum + ' → สูง (Hi)'; cls = 'hi'; }
+    else { text = 'ผลรวม ' + sum + ' → ต่ำ (Lo)'; cls = 'lo'; }
+    resultEl.innerHTML = '<span class="' + cls + '">' + text + '</span><br><span style="font-size:0.72rem;color:#94a3b8">โอกาส ≈ ' + probOfSum(sum) + '%</span>';
   }
-  function rollFairDie(){return Math.floor(Math.random()*6)+1;}
+
+  function rollFairDie(){ return Math.floor(Math.random() * 6) + 1; }
 
   function runSimulation(intensity){
-    if(isSimulating)return;
-    isSimulating=true;btnShake.disabled=true;
-    statusEl.textContent='กำลังจำลองจากภาพ+เสียง...';
-    log('Motion:'+(motionScore*100|0)+'% Vol:'+(volumeScore*100|0)+'% → แรง '+(intensity*100|0)+'%');
-    showDice([1,1,1],true);resultEl.textContent='กำลังคำนวณ...';
-    let step=0;
+    if (isSimulating) return;
+    isSimulating = true;
+    btnShake.disabled = true;
+    statusEl.textContent = 'กำลังจำลองจากภาพ+เสียง...';
+    log('Motion:' + (motionScore*100|0) + '% Vol:' + (volumeScore*100|0) + '% → แรง ' + (intensity*100|0) + '%');
+
+    showDice([1,1,1], true);
+    resultEl.textContent = 'กำลังคำนวณ...';
+
+    let step = 0;
+    if (simTimer) clearTimeout(simTimer);
+
     function tick(){
       step++;
-      if(step%4===0)showDice([rollFairDie(),rollFairDie(),rollFairDie()],true);
-      if(step>=85){
-        const faces=[rollFairDie(),rollFairDie(),rollFairDie()];
-        showDice(faces,false);showResult(faces);
-        statusEl.textContent='เสร็จสิ้น (จำลองจากเซ็นเซอร์)';
-        isSimulating=false;btnShake.disabled=false;return;
+      if (step % 4 === 0) {
+        showDice([rollFairDie(), rollFairDie(), rollFairDie()], true);
       }
-      setTimeout(tick,16);
+      if (step >= 85) {
+        const faces = [rollFairDie(), rollFairDie(), rollFairDie()];
+        stopSpin();                 // บังคับหยุดหมุน
+        showDice(faces, false);
+        showResult(faces);
+        statusEl.textContent = 'เสร็จสิ้น (จำลองจากเซ็นเซอร์)';
+        isSimulating = false;
+        btnShake.disabled = false;
+        return;
+      }
+      simTimer = setTimeout(tick, 16);
     }
     tick();
   }
 
   function detectMotion(){
-    if(!video.videoWidth||isSimulating)return;
-    const w=80,h=60;canvas.width=w;canvas.height=h;
-    ctx.drawImage(video,0,0,w,h);
-    const frame=ctx.getImageData(0,0,w,h).data;
-    if(prevFrame){
-      let diff=0;
-      for(let i=0;i<frame.length;i+=4){
-        diff+=Math.abs(frame[i]-prevFrame[i])+Math.abs(frame[i+1]-prevFrame[i+1])+Math.abs(frame[i+2]-prevFrame[i+2]);
+    if (!video.videoWidth || isSimulating) return;
+    const w = 80, h = 60;
+    canvas.width = w; canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    const frame = ctx.getImageData(0, 0, w, h).data;
+    if (prevFrame) {
+      let diff = 0;
+      for (let i = 0; i < frame.length; i += 4) {
+        diff += Math.abs(frame[i] - prevFrame[i]) + Math.abs(frame[i+1] - prevFrame[i+1]) + Math.abs(frame[i+2] - prevFrame[i+2]);
       }
-      motionScore=Math.min(1,diff/(w*h*40));
-      motionFill.style.width=(motionScore*100)+'%';
+      motionScore = Math.min(1, diff / (w * h * 40));
+      motionFill.style.width = (motionScore * 100) + '%';
     }
-    prevFrame=new Uint8ClampedArray(frame);
+    prevFrame = new Uint8ClampedArray(frame);
   }
 
   function checkTrigger(){
-    const now=Date.now();
-    const combined=motionScore*0.55+volumeScore*0.45;
-    if(combined>0.32&&now-lastShakeTime>3800&&!isSimulating){
-      lastShakeTime=now;
-      runSimulation(0.5+combined*1.4);
+    const now = Date.now();
+    const combined = motionScore * 0.55 + volumeScore * 0.45;
+    if (combined > 0.32 && now - lastShakeTime > 3800 && !isSimulating) {
+      lastShakeTime = now;
+      runSimulation(0.5 + combined * 1.4);
     }
   }
 
   async function startAll(){
-    btnStart.disabled=true;statusEl.textContent='กำลังขอสิทธิ์กล้อง + ไมค์...';
-    try{
-      const camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}},audio:false});
-      video.srcObject=camStream;
-      const micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-      const source=audioCtx.createMediaStreamSource(micStream);
-      analyser=audioCtx.createAnalyser();analyser.fftSize=256;source.connect(analyser);
-      statusEl.textContent='พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็น + มีเสียง';
-      resultEl.textContent='รอการเคลื่อนไหวและเสียง...';
+    btnStart.disabled = true;
+    statusEl.textContent = 'กำลังขอสิทธิ์กล้อง + ไมค์...';
+    try {
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: {ideal:640}, height: {ideal:480} },
+        audio: false
+      });
+      video.srcObject = camStream;
+
+      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioCtx.createMediaStreamSource(micStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      statusEl.textContent = 'พร้อมแล้ว — เขย่าถ้วยให้กล้องเห็น + มีเสียง';
+      resultEl.textContent = 'รอการเคลื่อนไหวและเสียง...';
       log('กล้อง + ไมค์ พร้อม');
-      setInterval(function(){detectMotion();checkTrigger();},120);
+
+      setInterval(function(){ detectMotion(); checkTrigger(); }, 120);
       setInterval(function(){
-        if(!analyser||isSimulating)return;
-        const data=new Uint8Array(analyser.frequencyBinCount);
+        if (!analyser || isSimulating) return;
+        const data = new Uint8Array(analyser.frequencyBinCount);
         analyser.getByteFrequencyData(data);
-        let sum=0;for(let i=0;i<data.length;i++)sum+=data[i];
-        volumeScore=Math.min(1,sum/data.length/180);
-        volFill.style.width=(volumeScore*100)+'%';
-      },90);
-    }catch(err){
-      statusEl.textContent='เปิดกล้อง/ไมค์ไม่ได้: '+err.message;
-      btnStart.disabled=false;log('Error: '+err.message);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        volumeScore = Math.min(1, sum / data.length / 180);
+        volFill.style.width = (volumeScore * 100) + '%';
+      }, 90);
+
+    } catch (err) {
+      statusEl.textContent = 'เปิดกล้อง/ไมค์ไม่ได้: ' + err.message;
+      btnStart.disabled = false;
+      log('Error: ' + err.message);
       alert('กรุณาอนุญาตกล้องและไมโครโฟน');
     }
   }
 
-  btnStart.addEventListener('click',startAll);
-  btnShake.addEventListener('click',function(){if(!isSimulating)runSimulation(0.75+Math.random()*0.5);});
+  btnStart.addEventListener('click', startAll);
+  btnShake.addEventListener('click', function(){
+    if (!isSimulating) runSimulation(0.75 + Math.random() * 0.5);
+  });
 })();
 </script>
 </body>
