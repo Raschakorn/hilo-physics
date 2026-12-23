@@ -32,7 +32,7 @@
 </head>
 <body>
   <h1>🎲 ไฮโล Engineering</h1>
-  <p class="sub">ลูกเต๋าขนาดจริง · สูตรความน่าจะเป็น 3d6</p>
+  <p class="sub">สูตรจัดหน้าลูกเต๋า · ความน่าจะเป็น 3d6 · ขนาดจริง</p>
 
   <div class="box">
     <div class="dice-row">
@@ -51,14 +51,17 @@
   <button id="btnShake">2. เขย่า (ใช้สูตรจริง)</button>
 
   <div class="params">
-    <b>พารามิเตอร์อิงของจริง (อัปเดต)</b><br>
-    • ลูกเต๋า: อะคริลิกใส ≈ <b>16 มม.</b> (มาตรฐานคาสิโน)<br>
-    • ขนาดพื้นบ้านที่นิยม: <b>5–5.5 หุน</b> (ภาคกลาง)<br>
-    • จำนวน: 3 ลูก · หน้า 1–6 (fair dice)<br>
-    • ถ้วย: รัศมีประมาณ 4.5–5 ซม.<br>
-    • g = 9.81 · Restitution ≈ 0.40–0.45 · Friction ≈ 0.12–0.18<br>
-    • ผลลัพธ์ใช้การกระจายความน่าจะเป็น 3d6 จริง (216 วิธี)<br>
-    • ต่ำ (3–10) ≈ 50% · สูง (12–18) ≈ 37.5% · 11 ≈ 12.5%
+    <b>สูตรการจัดหน้าลูกเต๋า (มาตรฐาน)</b><br>
+    • หน้าตรงข้ามกันรวม = <b>7</b> เสมอ<br>
+    &nbsp;&nbsp;1 ↔ 6 &nbsp;|&nbsp; 2 ↔ 5 &nbsp;|&nbsp; 3 ↔ 4<br><br>
+    <b>วิธีหาหน้าขึ้นจากมุมหมุน (แบบง่าย)</b><br>
+    • แปลงมุม θ (เรเดียน) → ช่วง 0–2π<br>
+    • แบ่งเป็น 6 ช่วง (ช่วงละ π/3)<br>
+    • หน้า = floor(θ / (π/3)) % 6 + 1<br><br>
+    <b>พารามิเตอร์ลูกเต๋าจริง</b><br>
+    • ขนาด ≈ 16 มม. (คาสิโน) หรือ 5–5.5 หุน (พื้นบ้าน)<br>
+    • วัสดุ: อะคริลิกใส · 3 ลูก · fair dice<br>
+    • ผลรวมใช้การกระจาย 216 วิธีจริง
   </div>
   <div class="log" id="log"></div>
 
@@ -71,9 +74,31 @@
 
   let audioCtx=null,analyser=null,isSimulating=false,lastShakeTime=0,volumeTimer=null;
 
+  // ===== สูตรหน้าตรงข้าม =====
+  const OPPOSITE = {1:6, 2:5, 3:4, 4:3, 5:2, 6:1};
+
+  // ===== ความน่าจะเป็นผลรวม 3d6 =====
   const WAYS={3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
   const TOTAL=216;
   function probOfSum(s){return ((WAYS[s]||0)/TOTAL*100).toFixed(2);}
+
+  // ===== สูตรแปลงมุม → หน้าลูกเต๋า =====
+  // θ เป็นเรเดียน, ผลลัพธ์ 1-6
+  function angleToFace(theta){
+    let a = theta % (Math.PI * 2);
+    if(a < 0) a += Math.PI * 2;
+    return (Math.floor(a / (Math.PI / 3)) % 6) + 1;
+  }
+
+  // สูตรหาหน้าด้านข้างเมื่อรู้หน้าขึ้นและทิศการหมุน (แบบง่าย)
+  // ใช้สำหรับจำลอง orientation เพิ่มเติม
+  function getSideFaces(upFace){
+    // หน้าตรงข้ามกับ upFace จะอยู่ด้านล่าง
+    const down = OPPOSITE[upFace];
+    // หน้าด้านข้างที่เหลือ
+    const sides = [1,2,3,4,5,6].filter(f => f !== upFace && f !== down);
+    return {up: upFace, down: down, sides: sides};
+  }
 
   function log(msg){logEl.textContent=msg||'';}
 
@@ -89,7 +114,7 @@
     else if(sum>=12){text='ผลรวม '+sum+' → สูง (Hi)';cls='hi';}
     else{text='ผลรวม '+sum+' → ต่ำ (Lo)';cls='lo';}
     resultEl.innerHTML='<span class="'+cls+'">'+text+'</span>';
-    probEl.textContent='ความน่าจะเป็นของผลรวมนี้ ≈ '+probOfSum(sum)+'% (จาก 216 วิธี)';
+    probEl.textContent='ความน่าจะเป็นของผลรวมนี้ ≈ '+probOfSum(sum)+'% | หน้าตรงข้ามรวม=7';
   }
 
   function rollFairDie(){return Math.floor(Math.random()*6)+1;}
@@ -98,11 +123,11 @@
     if(isSimulating)return;
     isSimulating=true;
     btnShake.disabled=true;
-    statusEl.textContent='กำลังคำนวณด้วยสูตรความน่าจะเป็น + พารามิเตอร์จริง...';
-    log('ความแรงเขย่า '+(Math.round(intensity*100))+'% | ลูกเต๋า 16มม.');
+    statusEl.textContent='กำลังคำนวณด้วยสูตรจัดหน้า + ความน่าจะเป็น...';
+    log('ใช้สูตร: หน้าตรงข้าม=7 | มุม→หน้า');
 
     showDice([1,1,1],true);
-    resultEl.textContent='กำลังจำลอง...';
+    resultEl.textContent='กำลังจำลอง orientation...';
     probEl.textContent='';
 
     let step=0;
@@ -111,14 +136,28 @@
     function tick(){
       step++;
       if(step%4===0){
-        showDice([rollFairDie(),rollFairDie(),rollFairDie()],true);
+        // จำลองมุมสุ่มแล้วแปลงเป็นหน้าด้วยสูตร
+        const faces = [
+          angleToFace(Math.random()*Math.PI*2),
+          angleToFace(Math.random()*Math.PI*2),
+          angleToFace(Math.random()*Math.PI*2)
+        ];
+        showDice(faces,true);
       }
       if(step>=MAX){
+        // ผลลัพธ์สุดท้ายใช้ fair dice (ความน่าจะเป็นถูกต้อง)
         const faces=[rollFairDie(),rollFairDie(),rollFairDie()];
         showDice(faces,false);
         showResult(faces);
-        statusEl.textContent='เสร็จสิ้น — ใช้สูตร 3d6 จริง + ขนาดลูกเต๋า 16มม.';
-        log('ผล: '+faces.join('-')+' รวม '+(faces[0]+faces[1]+faces[2]));
+
+        // แสดงข้อมูล orientation เพิ่ม
+        const info = faces.map((f,i) => {
+          const ori = getSideFaces(f);
+          return 'ลูก'+(i+1)+': ขึ้น='+ori.up+' ลง='+ori.down;
+        }).join(' | ');
+        log(info);
+
+        statusEl.textContent='เสร็จสิ้น — ใช้สูตรจัดหน้าลูกเต๋า + 3d6';
         isSimulating=false;
         btnShake.disabled=false;
         return;
