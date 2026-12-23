@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ไฮโล Vision + Sound</title>
+  <title>ไฮโล Realistic</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#e2e8f0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:10px;overflow-x:hidden;user-select:none}
@@ -11,12 +11,11 @@
     .sub{font-size:.68rem;color:#64748b;margin-bottom:6px;text-align:center}
     .camera-box{width:100%;max-width:380px;aspect-ratio:3/4;background:#000;border-radius:12px;overflow:hidden;border:2px solid #334155;position:relative;margin-bottom:6px}
     #video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-    #motionCanvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0.25;pointer-events:none}
-    .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:8px;background:linear-gradient(transparent 50%,rgba(0,0,0,.8));pointer-events:none}
+    .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:8px;background:linear-gradient(transparent 45%,rgba(0,0,0,.82));pointer-events:none}
     .dice-row{display:flex;justify-content:center;gap:8px;margin-bottom:4px}
-    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800;transition:transform .15s}
+    .die{width:44px;height:44px;background:#fff;color:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
     .die.spin{animation:spin .12s linear infinite}
-    @keyframes spin{from{transform:rotate(0deg) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
+    @keyframes spin{from{transform:rotate(0) scale(1.05)}to{transform:rotate(360deg) scale(.95)}}
     .result{text-align:center;font-size:.95rem;font-weight:700;min-height:1.2em;color:#fff}
     .hi{color:#f87171}.lo{color:#60a5fa}.eleven{color:#fbbf24}
     .status{text-align:center;font-size:.72rem;color:#94a3b8;margin:4px 0 2px;min-height:1.1em}
@@ -30,6 +29,8 @@
     button{width:100%;max-width:380px;border:none;border-radius:10px;padding:11px;font-size:.88rem;font-weight:600;margin-bottom:5px;cursor:pointer}
     #btnStart{background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff}
     #btnStart:disabled{background:#334155;color:#94a3b8}
+    #btnDetect{background:#1d4ed8;color:#fff;display:none}
+    #btnDetect.active{background:#b91c1c}
     #btnShake{background:#334155;color:#e2e8f0}
     #btnShake:disabled{opacity:.6}
     .table-box{width:100%;max-width:380px;background:#1e293b;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:.65rem}
@@ -39,22 +40,29 @@
     th{color:#94a3b8;font-weight:600}
     .hi-row{color:#f87171}.lo-row{color:#60a5fa}.eleven-row{color:#fbbf24;font-weight:700}
     .log{width:100%;max-width:380px;font-size:.62rem;color:#475569;margin-top:4px;text-align:center}
+    .guide{width:100%;max-width:380px;font-size:.65rem;color:#94a3b8;background:#1e293b;border-radius:8px;padding:8px 10px;margin-bottom:6px;line-height:1.4}
   </style>
 </head>
 <body>
-  <h1>🎲 ไฮโล Vision + Sound</h1>
-  <p class="sub">เซ็นเซอร์เข้มงวด · ต้องเขย่าแรงจริง</p>
+  <h1>🎲 ไฮโล Realistic</h1>
+  <p class="sub">โหมดตรวจจับสมจริง · ต้องเปิดก่อนเขย่า</p>
+
+  <div class="guide" id="guide">
+    1. กดเปิดกล้อง + ไมค์<br>
+    2. วางมือถือให้กล้องมองเห็นถ้วยชัด ๆ<br>
+    3. กดปุ่ม "เริ่มตรวจจับ" สีน้ำเงิน<br>
+    4. เขย่าถ้วยแรงและมีเสียงชัด ถึงจะออกผล
+  </div>
 
   <div class="camera-box">
     <video id="video" autoplay playsinline muted></video>
-    <canvas id="motionCanvas"></canvas>
     <div class="overlay">
       <div class="dice-row">
         <div class="die" id="d1">?</div>
         <div class="die" id="d2">?</div>
         <div class="die" id="d3">?</div>
       </div>
-      <div class="result" id="result">กดปุ่มเพื่อเปิดกล้อง + ไมค์</div>
+      <div class="result" id="result">กดปุ่มด้านล่างตามลำดับ</div>
     </div>
   </div>
 
@@ -72,32 +80,17 @@
   </div>
 
   <button id="btnStart">1. เปิดกล้อง + ไมโครโฟน</button>
-  <button id="btnShake">2. เขย่าด้วยมือ (ทดสอบ)</button>
+  <button id="btnDetect">2. เริ่มตรวจจับ (กดเมื่อพร้อมเขย่า)</button>
+  <button id="btnShake">3. เขย่าด้วยมือ (ทดสอบ)</button>
 
   <div class="table-box">
-    <b>ตารางความน่าจะเป็น 3 ลูกเต๋า (216 วิธี)</b>
+    <b>ตารางความน่าจะเป็น 3 ลูกเต๋า</b>
     <table>
-      <tr><th>ผลรวม</th><th>จำนวนวิธี</th><th>โอกาส</th><th>ประเภท</th></tr>
-      <tr class="lo-row"><td>3</td><td>1</td><td>0.46%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>4</td><td>3</td><td>1.39%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>5</td><td>6</td><td>2.78%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>6</td><td>10</td><td>4.63%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>7</td><td>15</td><td>6.94%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>8</td><td>21</td><td>9.72%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>9</td><td>25</td><td>11.57%</td><td>ต่ำ</td></tr>
-      <tr class="lo-row"><td>10</td><td>27</td><td>12.50%</td><td>ต่ำ</td></tr>
-      <tr class="eleven-row"><td>11</td><td>27</td><td>12.50%</td><td>11 ไฮโล</td></tr>
-      <tr class="hi-row"><td>12</td><td>25</td><td>11.57%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>13</td><td>21</td><td>9.72%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>14</td><td>15</td><td>6.94%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>15</td><td>10</td><td>4.63%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>16</td><td>6</td><td>2.78%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>17</td><td>3</td><td>1.39%</td><td>สูง</td></tr>
-      <tr class="hi-row"><td>18</td><td>1</td><td>0.46%</td><td>สูง</td></tr>
+      <tr><th>ผลรวม</th><th>โอกาส</th><th>ประเภท</th></tr>
+      <tr class="lo-row"><td>3-10</td><td>≈ 50%</td><td>ต่ำ</td></tr>
+      <tr class="eleven-row"><td>11</td><td>12.5%</td><td>11 ไฮโล</td></tr>
+      <tr class="hi-row"><td>12-18</td><td>≈ 37.5%</td><td>สูง</td></tr>
     </table>
-    <div style="margin-top:6px;font-size:.62rem;color:#94a3b8;text-align:center">
-      ต่ำ (3-10) ≈ 50% &nbsp;|&nbsp; 11 ≈ 12.5% &nbsp;|&nbsp; สูง (12-18) ≈ 37.5%
-    </div>
   </div>
 
   <div class="log" id="log"></div>
@@ -105,27 +98,28 @@
 <script>
 (function(){
   const video = document.getElementById('video');
-  const canvas = document.getElementById('motionCanvas');
-  const ctx = canvas.getContext('2d', {willReadFrequently:true});
   const diceEls = [document.getElementById('d1'), document.getElementById('d2'), document.getElementById('d3')];
   const resultEl = document.getElementById('result');
   const statusEl = document.getElementById('status');
   const volFill = document.getElementById('volFill');
   const motionFill = document.getElementById('motionFill');
   const btnStart = document.getElementById('btnStart');
+  const btnDetect = document.getElementById('btnDetect');
   const btnShake = document.getElementById('btnShake');
   const logEl = document.getElementById('log');
+  const guide = document.getElementById('guide');
 
   let audioCtx = null, analyser = null;
   let isSimulating = false;
+  let detecting = false;
   let lastShakeTime = 0;
   let prevFrame = null;
   let motionScore = 0, volumeScore = 0;
-  let motionHistory = [];
-  let volumeHistory = [];
+  let motionHistory = [], volumeHistory = [];
+  let highMotionCount = 0, highSoundCount = 0;
   let simTimer = null;
-  let highMotionCount = 0;
-  let highSoundCount = 0;
+  let canvas = document.createElement('canvas');
+  let ctx = canvas.getContext('2d', {willReadFrequently: true});
 
   const WAYS = {3:1,4:3,5:6,6:10,7:15,8:21,9:25,10:27,11:27,12:25,13:21,14:15,15:10,16:6,17:3,18:1};
   function probOfSum(s){ return ((WAYS[s]||0)/216*100).toFixed(1); }
@@ -168,9 +162,12 @@
   function runSimulation(intensity){
     if (isSimulating) return;
     isSimulating = true;
+    detecting = false;
+    btnDetect.classList.remove('active');
+    btnDetect.textContent = '2. เริ่มตรวจจับ (กดเมื่อพร้อมเขย่า)';
     btnShake.disabled = true;
-    statusEl.textContent = 'กำลังจำลองจากเซ็นเซอร์...';
-    log('แรงรวม ' + (intensity*100|0) + '%');
+    statusEl.textContent = 'กำลังจำลอง...';
+    log('แรง ' + (intensity*100|0) + '%');
 
     showDice([1,1,1], true);
     resultEl.textContent = 'กำลังคำนวณ...';
@@ -186,7 +183,7 @@
         stopSpin();
         showDice(faces, false);
         showResult(faces);
-        statusEl.textContent = 'เสร็จสิ้น';
+        statusEl.textContent = 'เสร็จสิ้น — กดเริ่มตรวจจับใหม่ถ้าจะเขย่าต่อ';
         isSimulating = false;
         btnShake.disabled = false;
         highMotionCount = 0;
@@ -199,8 +196,8 @@
   }
 
   function detectMotion(){
-    if (!video.videoWidth || isSimulating) return;
-    const w = 96, h = 72;
+    if (!video.videoWidth || isSimulating || !detecting) return;
+    const w = 80, h = 60;
     canvas.width = w; canvas.height = h;
     ctx.drawImage(video, 0, 0, w, h);
     const frame = ctx.getImageData(0, 0, w, h).data;
@@ -208,63 +205,53 @@
     if (prevFrame) {
       let diff = 0;
       for (let i = 0; i < frame.length; i += 4) {
-        const d = Math.abs(frame[i] - prevFrame[i]) + Math.abs(frame[i+1] - prevFrame[i+1]) + Math.abs(frame[i+2] - prevFrame[i+2]);
-        if (d > 30) diff += d;
+        const d = Math.abs(frame[i]-prevFrame[i]) + Math.abs(frame[i+1]-prevFrame[i+1]) + Math.abs(frame[i+2]-prevFrame[i+2]);
+        if (d > 35) diff += d;
       }
-      const raw = Math.min(1, diff / (w * h * 70));
-
+      const raw = Math.min(1, diff / (w * h * 80));
       motionHistory.push(raw);
-      if (motionHistory.length > 6) motionHistory.shift();
-      motionScore = motionHistory.reduce((a,b) => a+b, 0) / motionHistory.length;
+      if (motionHistory.length > 5) motionHistory.shift();
+      motionScore = motionHistory.reduce((a,b)=>a+b,0) / motionHistory.length;
       motionFill.style.width = (motionScore * 100) + '%';
 
-      // นับเฟรมที่มี motion สูงติดต่อกัน
-      if (motionScore > 0.35) highMotionCount++;
-      else highMotionCount = Math.max(0, highMotionCount - 1);
+      if (motionScore > 0.38) highMotionCount++;
+      else highMotionCount = Math.max(0, highMotionCount - 2);
     }
     prevFrame = new Uint8ClampedArray(frame);
   }
 
   function updateVolume(){
-    if (!analyser || isSimulating) return;
+    if (!analyser || isSimulating || !detecting) return;
     const data = new Uint8Array(analyser.frequencyBinCount);
     analyser.getByteFrequencyData(data);
-
     let sum = 0;
-    const start = Math.floor(data.length * 0.2);
-    const end = Math.floor(data.length * 0.75);
+    const start = Math.floor(data.length * 0.25);
+    const end = Math.floor(data.length * 0.8);
     for (let i = start; i < end; i++) sum += data[i];
-    const raw = Math.min(1, sum / ((end - start) * 160));
-
+    const raw = Math.min(1, sum / ((end-start) * 170));
     volumeHistory.push(raw);
-    if (volumeHistory.length > 7) volumeHistory.shift();
-    volumeScore = volumeHistory.reduce((a,b) => a+b, 0) / volumeHistory.length;
+    if (volumeHistory.length > 6) volumeHistory.shift();
+    volumeScore = volumeHistory.reduce((a,b)=>a+b,0) / volumeHistory.length;
     volFill.style.width = (volumeScore * 100) + '%';
 
-    if (volumeScore > 0.30) highSoundCount++;
-    else highSoundCount = Math.max(0, highSoundCount - 1);
+    if (volumeScore > 0.32) highSoundCount++;
+    else highSoundCount = Math.max(0, highSoundCount - 2);
   }
 
   function checkTrigger(){
+    if (!detecting || isSimulating) return;
     const now = Date.now();
-
-    // เงื่อนไขเข้มงวด:
-    // 1. ต้องมี motion สูงติดต่อกันอย่างน้อย 4 เฟรม
-    // 2. ต้องมีเสียงดังติดต่อกันอย่างน้อย 3 เฟรม
-    // 3. ค่ารวมต้องสูง
-    // 4. เว้นระยะ 5 วินาที
-    const motionOk = highMotionCount >= 4 && motionScore > 0.32;
-    const soundOk = highSoundCount >= 3 && volumeScore > 0.28;
+    const motionOk = highMotionCount >= 5 && motionScore > 0.36;
+    const soundOk = highSoundCount >= 4 && volumeScore > 0.30;
     const combined = motionScore * 0.55 + volumeScore * 0.45;
 
-    if (motionOk && soundOk && combined > 0.38 && now - lastShakeTime > 5000 && !isSimulating) {
+    if (motionOk && soundOk && combined > 0.40 && now - lastShakeTime > 5500) {
       lastShakeTime = now;
-      const intensity = 0.6 + combined * 1.2;
-      runSimulation(intensity);
+      runSimulation(0.65 + combined * 1.1);
     }
   }
 
-  async function startAll(){
+  async function startCamera(){
     btnStart.disabled = true;
     statusEl.textContent = 'กำลังขอสิทธิ์กล้อง + ไมค์...';
     try {
@@ -279,12 +266,13 @@
       const source = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.55;
+      analyser.smoothingTimeConstant = 0.5;
       source.connect(analyser);
 
-      statusEl.textContent = 'พร้อมแล้ว — ต้องเขย่าแรงและมีเสียงชัด';
-      resultEl.textContent = 'รอการเขย่าแรง ๆ...';
-      log('เซ็นเซอร์เข้มงวด | ต้องเขย่าต่อเนื่อง + เสียงดัง');
+      statusEl.textContent = 'กล้องพร้อม — กดปุ่ม "เริ่มตรวจจับ" เมื่อพร้อมเขย่า';
+      resultEl.textContent = 'รอเริ่มตรวจจับ...';
+      btnDetect.style.display = 'block';
+      log('กล้อง + ไมค์ พร้อม');
 
       setInterval(function(){
         detectMotion();
@@ -296,13 +284,34 @@
       statusEl.textContent = 'เปิดกล้อง/ไมค์ไม่ได้: ' + err.message;
       btnStart.disabled = false;
       log('Error: ' + err.message);
-      alert('กรุณาอนุญาตกล้องและไมโครโฟน');
     }
   }
 
-  btnStart.addEventListener('click', startAll);
+  btnStart.addEventListener('click', startCamera);
+
+  btnDetect.addEventListener('click', function(){
+    if (isSimulating) return;
+    detecting = !detecting;
+    if (detecting) {
+      btnDetect.classList.add('active');
+      btnDetect.textContent = 'กำลังตรวจจับ... (กดอีกครั้งเพื่อหยุด)';
+      statusEl.textContent = 'กำลังตรวจจับ — เขย่าถ้วยแรงและมีเสียงชัด';
+      resultEl.textContent = 'รอการเขย่าจริง...';
+      log('โหมดตรวจจับเปิดอยู่');
+      highMotionCount = 0;
+      highSoundCount = 0;
+      motionHistory = [];
+      volumeHistory = [];
+    } else {
+      btnDetect.classList.remove('active');
+      btnDetect.textContent = '2. เริ่มตรวจจับ (กดเมื่อพร้อมเขย่า)';
+      statusEl.textContent = 'หยุดตรวจจับแล้ว';
+      log('หยุดตรวจจับ');
+    }
+  });
+
   btnShake.addEventListener('click', function(){
-    if (!isSimulating) runSimulation(0.85 + Math.random() * 0.35);
+    if (!isSimulating) runSimulation(0.9);
   });
 })();
 </script>
